@@ -5,7 +5,7 @@ const names=['Vasen yläkulma','Ylhäällä keskellä','Oikea yläkulma','Vasen 
 const fmt=n=>Math.round(n)+' %',m1=n=>(n/100).toFixed(1).replace('.',',')+' m';
 let mode='L',step=3,tool='lasso',A=null,base=null,saved=[],gone=null;
 let P={src:null,img:null,w:1000,h:750,q:[],ops:[],demo:true};
-let S={bx:-170,by:560,gx:-20,gy:90,ht:160,st:'perus'};
+let S={bx:-170,by:560,gx:-20,gy:90,ht:160,st:'perus',au:true};
 
 /* ---- maalivahdin muoto: [ax,ay,bx,by,säde,osa], cm kun pituus 180 ---- */
 const sym=a=>a.flatMap(s=>[s,[-s[0],s[1],-s[2],s[3],s[4],s[5]]]);
@@ -19,7 +19,11 @@ auki:['Jalat eri puolille',[...sym([[32,9,66,7,7,'p'],[10,34,32,13,12,'p']]),[-8
 seisoo:['Seisoo',[...sym([[11,84,14,45,10,'p'],[14,45,17,7,8,'p']]),[0,92,0,132,20,'s'],...sym([[19,136,36,112,8,'s'],[36,112,42,90,7,'s'],[43,85,43,83,8,'h']]),[0,165,0,167,13,'m']]]};
 /* kulmasta (yli noin 35°) perusasennon tolpan puoleinen käsi (-x) laskeutuu polven viereen */
 const KULMA=[...KN,[0,50,0,66,21,'s'],[19,77,33,56,8,'a'],[33,56,44,57,6,'s'],[47,57,54,58,7,'h'],[-19,77,-34,49,8,'a'],[-34,49,-41,31,6,'s'],[-42,24,-43,16,7,'h'],[0,90,0,99,12,'m']];
-const corner=s=>s.st=='perus'&&Math.abs(s.bx)>s.by*.7,parts=s=>corner(s)?KULMA:ST[s.st][1];
+const corner=s=>s.st=='perus'&&Math.abs(s.bx)>s.by*.7,pose=s=>corner(s)?KULMA:ST[s.st][1];
+/* lähellä palloa vartalo laskeutuu ja kädet tulevat reisien viereen, jotta käsien ja jalkojen väli sulkeutuu */
+const low=s=>!s.au||s.st=='seisoo'?0:Math.min(1,(1-narrow(s,1))*2);
+const parts=s=>{const w=low(s),P=pose(s);if(!w)return P;const Y=y=>y<=14?y:14+(y-14)*(1-.25*w),D=(y,to)=>s.st=='kadet'?Y(y):Math.min(Y(y),Y(y)+(to-Y(y))*w);
+ return P.map(([ax,ay,bx,by,R,k])=>k=='m'?[ax,Y(ay),bx,Y(ay)+by-ay,R,k]:k=='a'?[ax,Y(ay),bx,D(by,42),R,k]:k=='h'?[ax,D(ay,33),bx,D(by,28),R,k]:k=='s'&&ax?[ax,D(ay,42),bx,D(by,35),R,k]:[ax,Y(ay),bx,Y(by),R,k])};
 /* ylhäältä: jalat [lonkka, polvi, jalkaterä] taempi ensin, sitten käsi; +y on palloon päin */
 const KT=[[-10,-4,-35,20,23,-14],[10,-4,33,22,80,4]];
 const TOP={perus:[KT,[46,26]],kadet:[KT,[52,16]],levea:[[[-10,-4,-42,18,22,-14],[10,-4,42,20,90,2]],[61,22]],auki:[[[-10,-4,-32,20,-66,-14],[10,-4,32,20,66,-14]],[46,26]],seisoo:[[[-10,-4,-14,8,-17,-2],[10,-4,14,8,17,-2]],[43,14]]};
@@ -29,7 +33,11 @@ const cap=([ax,ay,bx,by,R])=>{const a=Math.atan2(by-ay,bx-ax),o=[];for(let i=0;i
 /* pallosta katsottuna maaliviivan tasolle; kenttä: x oikealle, y maalista ulospäin */
 const proj=s=>{const dx=s.gx-s.bx,dy=s.gy-s.by,L=Math.hypot(dx,dy)||1,px=-dy/L,py=dx/L,k=s.ht/180,z0=4;
  return([u,h])=>{const X=s.gx+u*k*px,Y=Math.min(s.gy+u*k*py,s.by-15),t=s.by/(s.by-Y);return[s.bx+(X-s.bx)*t+80,115-(z0+(Math.max(0,h*k)-z0)*t)]}};
-const shapes=s=>{const p=proj(s),l=side(s),a=s.bx>0?-1:1;return parts(s).map(q=>{const e=q[5]=='p'?l:a;return[cap([q[0]*e,q[1],q[2]*e,q[3],q[4]]).map(p),q[5]]})};
+/* automaattinen leveys: maalin puolikas vahdin kohdalla pallosta katsottuna. Mitä lähempänä palloa, sitä kapeampi; jalat seuraavat puolella vaikutuksella */
+const narrow=(s,cos)=>Math.max(.15,Math.min(1,(80*cos*Math.max(15,s.by-s.gy)/s.by/(s.ht/180)-33)/21));
+const tuck=s=>{if(!s.au)return[1,1];const g=narrow(s,s.by/Math.hypot(s.bx,s.by));return[g,1-(1-g)*.5]};
+const pull=(x,b,g)=>Math.abs(x)<=b?x:Math.sign(x)*(b+(Math.abs(x)-b)*g),armX=(s,x)=>pull(x,19,tuck(s)[0]),legX=(s,x)=>pull(x,10,tuck(s)[1]);
+const shapes=s=>{const p=proj(s),l=side(s),a=s.bx>0?-1:1;return parts(s).map(q=>{const g=q[5]=='p',e=g?l:a,X=g?legX:armX;return[cap([X(s,q[0])*e,q[1],X(s,q[2])*e,q[3],q[4]]).map(p),q[5]]})};
 const path=(x,pts)=>{x.beginPath();pts.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath()};
 
 /* ---- laskenta ---- */
@@ -101,7 +109,7 @@ function rink(){const x=r;x.fillStyle='#4a88ea';x.fillRect(0,0,1000,860);x.strok
  x.fillStyle='#ff7a1a55';path(x,[[kx(S.bx),ky(S.by)],[420,90],[580,90]]);x.fill();
  const p=proj(S),pts=shapes(S).flatMap(q=>q[0].map(a=>a[0])),a=Math.max(0,Math.min(...pts)),b=Math.min(W,Math.max(...pts));if(b>a){path(x,[[kx(S.bx),ky(S.by)],[420+a,90],[420+b,90]]);x.fillStyle='#12305fa0';x.fill()}
  x.fillStyle='#12305f';x.fillRect(420,30,160,60);x.strokeStyle='#e3202b';x.lineWidth=9;x.beginPath();x.moveTo(420,92);x.lineTo(420,30);x.lineTo(580,30);x.lineTo(580,92);x.stroke();
- const an=Math.atan2(S.by-S.gy,S.bx-S.gx)-Math.PI/2,k=S.ht/180;x.save();x.translate(kx(S.gx),ky(S.gy));x.rotate(an);x.fillStyle='#f1f4f9';x.strokeStyle='#10203a';x.lineWidth=5;const[legs,hand]=TOP[S.st],e=side(S),limb=(w,cl,...q)=>{for(const[lw,sc]of[[w+7,'#10203a'],[w,cl]]){x.beginPath();q.forEach(([u,v],i)=>i?x.lineTo(u*k,v*k):x.moveTo(u*k,v*k));x.lineWidth=lw*k;x.strokeStyle=sc;x.stroke()}};x.lineCap=x.lineJoin='round';for(const l of legs)limb(13,col.p,[l[0]*e,l[1]],[l[2]*e,l[3]],[l[4]*e,l[5]]);for(const n of[-1,1]){const h=corner(S)?n==(S.bx>0?1:-1)?[43,12]:[52,20]:hand;limb(12,col.s,[n*20,0],[n*h[0],h[1]])}x.lineCap='butt';x.lineJoin='miter';x.strokeStyle='#10203a';x.lineWidth=5;x.beginPath();x.ellipse(0,0,27*k,18*k,0,0,7);x.fill();x.stroke();x.beginPath();x.arc(0,0,15*k,0,7);x.fillStyle='#e3202b';x.fill();x.stroke();x.restore();
+ const an=Math.atan2(S.by-S.gy,S.bx-S.gx)-Math.PI/2,k=S.ht/180;x.save();x.translate(kx(S.gx),ky(S.gy));x.rotate(an);x.fillStyle='#f1f4f9';x.strokeStyle='#10203a';x.lineWidth=5;const[legs,hand]=TOP[S.st],e=side(S),limb=(w,cl,...q)=>{for(const[lw,sc]of[[w+7,'#10203a'],[w,cl]]){x.beginPath();q.forEach(([u,v],i)=>i?x.lineTo(u*k,v*k):x.moveTo(u*k,v*k));x.lineWidth=lw*k;x.strokeStyle=sc;x.stroke()}};x.lineCap=x.lineJoin='round';for(const l of legs)limb(13,col.p,[l[0]*e,l[1]],[legX(S,l[2])*e,l[3]],[legX(S,l[4])*e,l[5]]);for(const n of[-1,1]){const h=corner(S)?n==(S.bx>0?1:-1)?[43,12]:[52,20]:hand;limb(12,col.s,[n*20,0],[n*armX(S,h[0]),h[1]])}x.lineCap='butt';x.lineJoin='miter';x.strokeStyle='#10203a';x.lineWidth=5;x.beginPath();x.ellipse(0,0,27*k,18*k,0,0,7);x.fill();x.stroke();x.beginPath();x.arc(0,0,15*k,0,7);x.fillStyle='#e3202b';x.fill();x.stroke();x.restore();
  x.beginPath();x.arc(kx(S.bx),ky(S.by),46,0,7);x.fillStyle='#ffffff50';x.fill();x.beginPath();x.arc(kx(S.bx),ky(S.by),20,0,7);x.fillStyle='#fff';x.fill();x.stroke();
  x.font='600 34px Barlow,sans-serif';x.fillStyle='#fff';x.textAlign='center';x.fillText('Pallo '+m1(Math.hypot(S.bx,S.by)),Math.min(880,Math.max(120,kx(S.bx))),ky(S.by)+(S.by>690?-60:84))}
 
@@ -123,7 +131,7 @@ function ui(){$('tL').className=mode=='L'?'on':'';$('sL').hidden=mode!='L';lui()
  $('undo').disabled=!P.ops.length;$('hint').textContent=(P.demo?'Tämä on piirretty esimerkki. ':'')+(hints[step==2?tool:step]);
  cv.style.touchAction=mode!='S'&&stp()<3?'none':'auto';
  document.querySelectorAll('#pre button').forEach((b,i)=>b.className=PRE[i][1]==S.bx&&PRE[i][2]==S.by?'on':'');document.querySelectorAll('#st button').forEach(b=>b.className=b.dataset.k==S.st?'on':'');
- $('flip').disabled=S.st=='seisoo'||S.st=='auki';$('ht').value=S.ht;$('hto').textContent=S.ht+' cm';$('dp').value=S.gy;$('dpo').textContent=m1(S.gy)}
+ $('au').checked=!!S.au;const tk=tuck(S);$('auo').textContent=S.au?`Kädet ${fmt(100*tk[0])}, jalat ${fmt(100*tk[1])} täydestä leveydestä${low(S)?`, vartalo ${fmt(25*low(S))} matalampana`:''}`:'';$('flip').disabled=S.st=='seisoo'||S.st=='auki';$('ht').value=S.ht;$('hto').textContent=S.ht+' cm';$('dp').value=S.gy;$('dpo').textContent=m1(S.gy)}
 function all(){if(mode=='L'){if(L.demo||!L.res)A=null;if(L.demo)demoStep();else if(L.step==3)A=L.res}else A=mode=='S'?simA(S):fotoA();draw();texts();ui()}
 
 /* ---- kuvan syöttö ---- */
@@ -155,7 +163,7 @@ $('pre').innerHTML=PRE.map(p=>`<button>${p[0]}</button>`).join('');$('st').inner
 $('pre').onclick=e=>{const i=[...$('pre').children].indexOf(e.target);if(i<0)return;S.bx=PRE[i][1];S.by=PRE[i][2];clampS();all()};
 $('st').onclick=e=>{if(e.target.dataset.k){S.st=e.target.dataset.k;all()}};
 $('ht').oninput=e=>{S.ht=+e.target.value;all()};$('dp').oninput=e=>{S.gy=+e.target.value;clampS();all()};
-$('flip').onclick=()=>{S.fl=!S.fl;all()};$('best').onclick=()=>{S.gx=bestX().x;all()};
+$('au').onchange=e=>{S.au=e.target.checked;all()};$('flip').onclick=()=>{S.fl=!S.fl;all()};$('best').onclick=()=>{S.gx=bestX().x;all()};
 $('tL').onclick=()=>{mode='L';all();loop()};$('tF').onclick=()=>{mode='F';all()};$('tS').onclick=()=>{mode='S';all()};
 document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{step=+b.dataset.s;all();if(step==2&&!P.ops.length&&!P.demo)autoFoto()});document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;ui()});
 $('auto').onclick=()=>autoFoto();
