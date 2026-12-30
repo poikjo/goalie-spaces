@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fi"><head><meta charset="utf-8">
+<title>Maalivahdin tilat</title>
+<meta name="claude:search" content="Salibandyn maalivahtivalmennuksen työkalu, joka näyttää puhelimen kameran livekuvassa, mistä maalin voi tehdä. Sivu tunnistaa maalivahdin ja laskee avoimen ja peitetyn pinta-alan sekä prosentit yhdeksälle alueelle. Mukana myös videon ja valokuvan analyysi sekä simulaattori kentällä. Sininen salilattia, punainen maali, oranssi vapaa tila. Live floorball goalie coverage, shooting gap and angle trainer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header class="top"><div class="in">
+<div class="hd"><h1>Maalivahdin tilat</h1><div class="tabs" role="group" aria-label="Tila"><button id="tL" class="on">Live</button><button id="tF">Kuva</button><button id="tS">Simuloi</button></div></div>
+<div class="stage">
+<div><canvas id="cv" width="1000" height="750" role="img" aria-label="Maali ja vapaat alueet"></canvas>
+<div id="ro"><div id="split"><i></i></div><div class="two"><p>Avoin <b id="oP"></b><span id="oM"></span></p><p>Peitossa <b id="cP"></b><span id="cM"></span></p></div></div></div>
+<div class="side" id="sL">
+<div class="row"><button class="cam" id="go">Käynnistä kamera</button><label class="btn">Avaa video<input id="vid" type="file" accept="video/*"></label></div>
+<p class="hint" id="lh" aria-live="polite"></p>
+<div class="row" id="noc" hidden><button id="cp">Kopioi sivun linkki</button><label class="btn">Kuvaa video<input id="vcam" type="file" accept="video/*" capture="environment"></label></div>
+<div class="row" id="lc" hidden><button class="cam" id="lrun">Aloita mittaus</button><button id="lpz">Pysäytä</button><button id="lco">Kulmat</button><button id="lend">Lopeta</button></div>
+<label class="r" id="skl" hidden>Videon kohta<input id="sk" type="range" min="0" max="1000" value="0"><span id="sko"></span></label>
+<div id="lo" hidden><label class="r">Tunnistuksen herkkyys<input id="th" type="range" min="20" max="80" value="50"><span id="tho">50</span></label>
+<label class="ck"><input id="trk" type="checkbox" checked>Seuraa maalia, jos puhelin hieman liikkuu</label></div>
+<div id="hs" hidden><b>Avoin tila viimeisten 30 sekunnin aikana</b><canvas id="hc" width="700" height="190" role="img" aria-label="Avoimen tilan muutos ajassa"></canvas><p id="ht2"></p></div>
+</div>
+<div class="side" id="sF" hidden>
+<div class="row"><label class="btn cam">Ota kuva<input id="cam" type="file" accept="image/*" capture="environment"></label><label class="btn">Valitse galleriasta<input id="gal" type="file" accept="image/*"></label></div>
+<div class="steps" role="group" aria-label="Vaiheet"><button data-s="1">Kulmat</button><button data-s="2">Vahti</button><button data-s="3">Tulos</button></div>
+<div id="tools" hidden><div class="row"><button id="auto">Tunnista vahti</button><button data-t="lasso">Rajaa</button><button data-t="brush">Pensseli</button><button data-t="erase">Kumi</button><button id="undo">Kumoa</button><button id="clr">Tyhjennä</button></div>
+<label class="r" id="bl">Pensselin koko<input id="bw" type="range" min="10" max="90" value="36"><span id="bwo">36</span></label></div>
+<p class="hint" id="hint" aria-live="polite"></p>
+</div>
+<div class="side" id="sS" hidden>
+<canvas id="rk" width="1000" height="860" role="img" aria-label="Kenttä ylhäältä: raahaa palloa ja maalivahtia"></canvas>
+<p>Raahaa palloa ja maalivahtia.</p>
+<div class="row" id="pre"></div><div class="row" id="st"></div>
+<label class="r">Vahdin pituus<input id="ht" type="range" min="110" max="200" step="5" value="160"><span id="hto"></span></label>
+<label class="r">Ulkona maalista<input id="dp" type="range" min="10" max="330" step="5" value="90"><span id="dpo"></span></label>
+<button id="best">Siirrä parhaaseen kohtaan sivusuunnassa</button>
+</div></div></div></header>
+<main><div class="in">
+<section class="res" id="res"><div class="sum"><h2 id="sh">Tilanne nyt</h2><p id="cmp" hidden></p><p id="gap"></p><p id="tip"></p>
+<div class="save"><button class="go" id="save">Tallenna tilanne</button><button id="dl" hidden>Lataa kuva</button></div><p id="msg" role="status"></p></div>
+<div><h2>Mistä vapaa tila löytyy</h2><p>Osuus kaikesta vapaasta tilasta. Kuvan ruuduissa oleva luku kertoo, kuinka suuri osa kyseisestä ruudusta on auki.</p><div class="bars" id="bars"></div></div></section>
+<section><h2>Tallennetut tilanteet</h2><p id="empty">Tallenna sama tilanne eri sijoittumisilla ja valitse yksi vertailukohdaksi. Näet heti, montako prosenttiyksikköä tila muuttui.</p><div id="list"></div></section>
+<section class="how"><h2>Näin saat luotettavan tuloksen</h2><ul>
+<li><b>Kuvaa pallon paikalta</b>Laita puhelin lähelle lattiaa, siihen mistä laukaus lähtee, ja tue se paikalleen. Silloin kuva näyttää saman tilan, jonka pallo näkee. Käännä puhelin vaakaan.</li>
+<li><b>Vain maalivahti kuvaan</b>Tunnistus etsii ihmisiä. Jos joku seisoo maalin takana tai kuvaajan ja maalin välissä, hänet lasketaan peitoksi.</li>
+<li><b>Koko maali mukaan</b>Kaikkien neljän kulman pitää näkyä. Merkitse tolppien ja yläriman sisäreunat, alhaalla maaliviivan taso.</li>
+<li><b>Mitä luku tarkoittaa</b>Maali on 160 × 115 cm. Vapaaksi lasketaan vain aukot, joista 7,2 cm:n pallo mahtuu. Luku on peittävyyttä, ei maalin todennäköisyys: liike, reaktio ja laukojan taito eivät ole mukana.</li>
+<li><b>Kuvat pysyvät laitteella</b>Kameran kuva, videot ja valokuvat käsitellään puhelimessa, eikä niitä lähetetä mihinkään. Tallennukset ovat vain tässä selaimessa, ja ne katoavat, jos selaimen tiedot tyhjennetään.</li>
+</ul></section>
+</div></main>
+<script src="app.js"></script></body></html>

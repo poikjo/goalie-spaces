@@ -1,0 +1,2 @@
+*.wasm binary
+seg/*.js -diff linguist-vendored
